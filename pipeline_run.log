@@ -1,92 +1,0 @@
-/Users/vijayprakashmishra/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
-  warnings.warn(
-WARNING: Using incubator modules: jdk.incubator.vector
-Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
-26/03/20 13:56:00 WARN Utils: Your hostname, Vijays-MacBook-Air.local, resolves to a loopback address: 127.0.0.1; using 10.0.0.116 instead (on interface en0)
-26/03/20 13:56:00 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
-:: loading settings :: url = jar:file:/Users/vijayprakashmishra/Library/Python/3.9/lib/python/site-packages/pyspark/jars/ivy-2.5.3.jar!/org/apache/ivy/core/settings/ivysettings.xml
-Ivy Default Cache set to: /Users/vijayprakashmishra/.ivy2.5.2/cache
-The jars for the packages stored in: /Users/vijayprakashmishra/.ivy2.5.2/jars
-io.delta#delta-spark_2.13 added as a dependency
-:: resolving dependencies :: org.apache.spark#spark-submit-parent-52d35eb1-34f3-457f-ad62-f9a4de536f84;1.0
-	confs: [default]
-	found io.delta#delta-spark_2.13;4.0.1 in central
-	found io.delta#delta-storage;4.0.1 in central
-	found org.antlr#antlr4-runtime;4.13.1 in central
-:: resolution report :: resolve 60ms :: artifacts dl 3ms
-	:: modules in use:
-	io.delta#delta-spark_2.13;4.0.1 from central in [default]
-	io.delta#delta-storage;4.0.1 from central in [default]
-	org.antlr#antlr4-runtime;4.13.1 from central in [default]
-	---------------------------------------------------------------------
-	|                  |            modules            ||   artifacts   |
-	|       conf       | number| search|dwnlded|evicted|| number|dwnlded|
-	---------------------------------------------------------------------
-	|      default     |   3   |   0   |   0   |   0   ||   3   |   0   |
-	---------------------------------------------------------------------
-:: retrieving :: org.apache.spark#spark-submit-parent-52d35eb1-34f3-457f-ad62-f9a4de536f84
-	confs: [default]
-	0 artifacts copied, 3 already retrieved (0kB/2ms)
-26/03/20 13:56:00 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
-Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
-Setting default log level to "WARN".
-To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
-13:56:02  INFO      __main__ — DeltaCheckpointer: Delta Lake backend initialised at /Users/vijayprakashmishra/projects/req2infra/checkpoints
-[Stage 0:>                                                          (0 + 1) / 1][Stage 2:==========================================>             (38 + 11) / 50]                                                                                /Users/vijayprakashmishra/Library/Python/3.9/lib/python/site-packages/google/auth/__init__.py:54: FutureWarning: You are using a Python version 3.9 past its end of life. Google will update google-auth with critical bug fixes on a best-effort basis, but not with any other fixes or features. Please upgrade your Python version, and then update google-auth.
-  warnings.warn(eol_message.format("3.9"), FutureWarning)
-/Users/vijayprakashmishra/Library/Python/3.9/lib/python/site-packages/google/oauth2/__init__.py:40: FutureWarning: You are using a Python version 3.9 past its end of life. Google will update google-auth with critical bug fixes on a best-effort basis, but not with any other fixes or features. Please upgrade your Python version, and then update google-auth.
-  warnings.warn(eol_message.format("3.9"), FutureWarning)
-13:56:05  INFO      google_genai.models — AFC is enabled with max remote calls: 10.
-[Stage 3:==============>   (8 + 2) / 10][Stage 4:>                 (0 + 8) / 10]                                                                                13:56:26  INFO      httpx — HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent "HTTP/1.1 200 OK"
-13:56:27  INFO      google_genai.models — AFC is enabled with max remote calls: 10.
-13:56:58  INFO      httpx — HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent "HTTP/1.1 200 OK"
-13:56:58  ERROR     __main__ — DeltaCheckpointer.put_writes failed: Object of type Interrupt is not JSON serializable
-13:56:59  INFO      py4j.clientserver — Closing down clientserver connection
-13:56:59  INFO      py4j.clientserver — Closing down clientserver connection
-13:56:59  INFO      py4j.clientserver — Closing down clientserver connection
-13:56:59  INFO      py4j.clientserver — Closing down clientserver connection
-
-  [CLI] Parsed arguments:
-    command : run
-    --requirements : inputs/req2infra_business_requirements.docx
-    --transcript   : inputs/req2infra_teams_transcript.docx
-    --excel        : inputs/req2infra_source_target_mapping_template.xlsx
-
-
-  Pipeline started.
-  Thread ID : 6c6f93c3-b95c-480e-b56f-32584cde6707
-
-
-============================================================
-  HUMAN REVIEW REQUIRED — Iteration 1
-============================================================
-  Contract : /Users/vijayprakashmishra/projects/req2infra/contracts/canadian_sales_promotions_data_platform_v6.yaml
-
-  Open the ODCS YAML contract above and review it.
-  Then resume the pipeline:
-
-    # Approve and continue to DAB generation:
-    python pipeline.py resume \
-        --thread-id <thread_id> --decision approve
-
-    # Reject and trigger a new iteration:
-    python pipeline.py resume \
-        --thread-id <thread_id> --decision reject \
-        --feedback "Your feedback here"
-
-============================================================
-
-
-  Status    : awaiting_review
-  Thread ID : 6c6f93c3-b95c-480e-b56f-32584cde6707
-
-  Contract  : /Users/vijayprakashmishra/projects/req2infra/contracts/canadian_sales_promotions_data_platform_v6.yaml
-  Iteration : 1
-
-  The pipeline is paused at the human review gate.
-  Review the ODCS YAML contract, then:
-
-    python pipeline.py resume --thread-id 6c6f93c3-b95c-480e-b56f-32584cde6707 --decision approve
-    python pipeline.py resume --thread-id 6c6f93c3-b95c-480e-b56f-32584cde6707 --decision reject --feedback "..."
-
-13:57:00  INFO      py4j.clientserver — Closing down clientserver connection

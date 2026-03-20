@@ -36,3 +36,8 @@ htmlcov/
 # /inputs/*.xlsx
 # /inputs/*.docx
 # /inputs/*.txt
+checkpoints/
+metastore_db/
+derby.log
+spark-warehouse/
+*.log
