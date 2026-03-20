@@ -65,6 +65,10 @@ character (:) MUST be wrapped in double quotes. For example:
   cleansingRule: "Reject rows where cast returns NULL - route to error table."
 Failure to quote strings containing colons will cause a fatal YAML parse error.
 
+CRITICAL SCHEMA FIELD NAMES: In the schema.bronze and schema.silver \
+sections, the column identifier field MUST be named 'targetTable' not \
+'name'. This is mandatory — using 'name' will break downstream processing.
+
 Guidelines:
 - Top-level keys: odcsVersion, id, name, version, status, description,
   owner, domain, tags, provinceScope, dataSources, entities, sla,
@@ -129,6 +133,21 @@ def _clean_yaml(raw: str) -> str:
 
 # YAML structural values that must never be wrapped in quotes.
 _YAML_STRUCTURAL_VALUES = frozenset({"true", "false", "null", "~"})
+
+
+def _fix_schema_field_names(contract_data: dict) -> dict:
+    """Rename 'name' → 'targetTable' in schema entries where targetTable is absent.
+
+    Gemini occasionally uses 'name' instead of the required 'targetTable' key in
+    schema.bronze and schema.silver entries.  This post-processor corrects that
+    in-place so _distinct_tables() always finds the right field.
+    """
+    schema = contract_data.get("schema") or {}
+    for layer in ("bronze", "silver"):
+        for entry in schema.get(layer) or []:
+            if isinstance(entry, dict) and "targetTable" not in entry and "name" in entry:
+                entry["targetTable"] = entry.pop("name")
+    return contract_data
 
 
 def _sanitise_yaml(raw: str) -> str:
@@ -273,15 +292,21 @@ def generate_contract(
     # Validate YAML is parseable before writing anything to disk.
     # Layer 3: if still broken, retry once with the (already hardened) prompt.
     try:
-        yaml.safe_load(yaml_content)
+        contract_data = yaml.safe_load(yaml_content)
     except yaml.YAMLError:
         yaml_content = _call_and_sanitise()
         try:
-            yaml.safe_load(yaml_content)
+            contract_data = yaml.safe_load(yaml_content)
         except yaml.YAMLError as exc:
             raise ValueError(
                 f"LLM returned invalid YAML after retry: {exc}\n\nRaw response:\n{yaml_content}"
             ) from exc
+
+    # Layer 4: normalise schema field names (name → targetTable).
+    _fix_schema_field_names(contract_data)
+    yaml_content = yaml.dump(
+        contract_data, default_flow_style=False, allow_unicode=True, sort_keys=False
+    )
 
     slug = _slugify(requirements.project_name)
     version = _next_version(contracts_dir, slug)

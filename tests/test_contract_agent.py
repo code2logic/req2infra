@@ -17,6 +17,7 @@ import yaml
 
 from agents.contract_agent import (
     ContractOutput,
+    _fix_schema_field_names,
     _next_version,
     _sanitise_yaml,
     _slugify,
@@ -519,3 +520,46 @@ def test_sanitise_multi_colon_value_quoted_once():
     raw = "cleansingRule: Reject rows where cast returns NULL: route to error table."
     result = _sanitise_yaml(raw)
     assert result == 'cleansingRule: "Reject rows where cast returns NULL: route to error table."'
+
+
+# ---------------------------------------------------------------------------
+# _fix_schema_field_names — unit tests
+# ---------------------------------------------------------------------------
+
+
+def test_fix_schema_field_names_renames_name_to_target_table():
+    data = {
+        "schema": {
+            "bronze": [{"name": "brz_table", "targetColumn": "id"}],
+            "silver": [{"name": "slv_table", "targetColumn": "id"}],
+        }
+    }
+    _fix_schema_field_names(data)
+    assert data["schema"]["bronze"][0]["targetTable"] == "brz_table"
+    assert "name" not in data["schema"]["bronze"][0]
+    assert data["schema"]["silver"][0]["targetTable"] == "slv_table"
+    assert "name" not in data["schema"]["silver"][0]
+
+
+def test_fix_schema_field_names_leaves_target_table_intact():
+    data = {
+        "schema": {
+            "bronze": [{"targetTable": "brz_table", "name": "ignored"}],
+        }
+    }
+    _fix_schema_field_names(data)
+    assert data["schema"]["bronze"][0]["targetTable"] == "brz_table"
+    # name is kept because targetTable was already present
+    assert data["schema"]["bronze"][0]["name"] == "ignored"
+
+
+def test_fix_schema_field_names_no_schema_key():
+    data = {"odcsVersion": "2.2.2"}
+    _fix_schema_field_names(data)
+    assert "schema" not in data
+
+
+def test_fix_schema_field_names_empty_layers():
+    data = {"schema": {"bronze": [], "silver": []}}
+    _fix_schema_field_names(data)
+    assert data["schema"]["bronze"] == []

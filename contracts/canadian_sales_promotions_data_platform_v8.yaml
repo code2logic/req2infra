@@ -1,0 +1,597 @@
+odcsVersion: "2.2.2"
+id: "canadian-sales-promotions-data-platform"
+name: "Canadian Sales & Promotions Data Platform"
+version: "1.0.0"
+status: "draft"
+description: "To centralize and govern sales and promotional data from multiple retail channels and third-party providers, establishing a single source of truth for sales performance, promotional effectiveness, and financial reporting, thereby enabling automated analysis and reducing manual effort."
+owner: "Data Engineering Team"
+domain: "Sales & Promotions"
+tags:
+  - "Sales"
+  - "Promotions"
+  - "Retail"
+  - "Financials"
+  - "Canada"
+provinceScope: "All 13 Canadian provinces and territories"
+dataSources:
+  - id: "SRC_001"
+    name: "Sobeys / Empire Group"
+    description: "Grocery Chain, Daily frequency. PII is present."
+    tags:
+      - "Grocery Chain"
+    frequency: "Daily"
+    piiPresent: true
+  - id: "SRC_002"
+    name: "Loblaw Companies Ltd"
+    description: "Grocery Chain, Daily frequency. PII is present."
+    tags:
+      - "Grocery Chain"
+    frequency: "Daily"
+    piiPresent: true
+  - id: "SRC_003"
+    name: "Metro Inc."
+    description: "Grocery Chain, Daily frequency. No PII."
+    tags:
+      - "Grocery Chain"
+    frequency: "Daily"
+    piiPresent: false
+  - id: "SRC_004"
+    name: "LCBO / SAQ"
+    description: "Liquor Board, Weekly frequency. No PII."
+    tags:
+      - "Liquor Board"
+    frequency: "Weekly"
+    piiPresent: false
+  - id: "SRC_005"
+    name: "Nielsen IQ Canada"
+    description: "Third-Party Data Provider, Weekly frequency. No PII."
+    tags:
+      - "Third-Party Data Provider"
+    frequency: "Weekly"
+    piiPresent: false
+  - id: "SRC_006"
+    name: "Numerator Canada"
+    description: "Third-Party Data Provider, Daily frequency. No PII."
+    tags:
+      - "Third-Party Data Provider"
+    frequency: "Daily"
+    piiPresent: false
+  - id: "SRC_007"
+    name: "Internal Promotions System"
+    description: "Internal System, Daily (Phase 1; Real-time CDC planned for Phase 2) frequency. No PII."
+    tags:
+      - "Internal System"
+    frequency: "Daily (Phase 1; Real-time CDC planned for Phase 2)"
+    piiPresent: false
+  - id: "SRC_008"
+    name: "Financial / ERP System — SAP"
+    description: "Internal ERP, Daily frequency. No PII."
+    tags:
+      - "Internal ERP"
+    frequency: "Daily"
+    piiPresent: false
+entities:
+  - "Sales"
+  - "Promotion"
+  - "Transaction"
+  - "Store"
+  - "Product"
+  - "Date"
+  - "Province"
+  - "Loyalty Card"
+  - "Financials"
+  - "Trade Spend"
+  - "Channel"
+  - "Banner"
+sla:
+  - layer: "Bronze"
+    deadlineEt: "06:00 ET"
+  - layer: "Silver"
+    deadlineEt: "07:00 ET"
+  - layer: "Gold"
+    deadlineEt: "08:00 ET"
+piiColumns:
+  - "Loyalty Card Number"
+openQuestions:
+  - "Confirm Sobeys (SRC_001) date format consistency across sample files."
+  - "Confirm Metro (SRC_003) CSV file encoding format (e.g., UTF-8, ISO 8859-1) for French characters."
+  - "Document LCBO (SRC_004) Excel schema stability and flag any known variations."
+  - "Confirm Debezium deployment status on the Azure SQL instance for the Internal Promotions System (SRC_007)."
+  - "Confirm timeline for SAQ (SRC_004) data sharing agreement."
+  - "Assess PowerBI licensing requirements (Premium capacity/PPU vs. Pro) based on estimated Gold layer data volumes for DirectQuery performance."
+  - "Clarify the ingestion frequency for SRC_007 (Internal Promotions System) for Phase 1, given 'real-time CDC' is stated but 'real-time streaming' is out of scope."
+schema:
+  bronze:
+    - name: "transaction_id"
+      dataType: "STRING"
+      nullable: false
+      description: "Natural key from source. Unique per row. Source Table: transactions_daily.csv, Source Column: transaction_id, Source Data Type: STRING, Load Pattern: Full Load, Transformation Logic: As-Is."
+      tags:
+        - "SRC_001"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_001"
+      sourceTable: "transactions_daily.csv"
+      sourceColumn: "transaction_id"
+      sourceDataType: "STRING"
+      loadPattern: "Full Load"
+      partitionColumn: "load_date"
+    - name: "store_id"
+      dataType: "STRING"
+      nullable: false
+      description: "Maps to store master — join in Silver. Source Table: transactions_daily.csv, Source Column: store_id, Source Data Type: STRING, Load Pattern: Full Load, Transformation Logic: As-Is."
+      tags:
+        - "SRC_001"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_001"
+      sourceTable: "transactions_daily.csv"
+      sourceColumn: "store_id"
+      sourceDataType: "STRING"
+      loadPattern: "Full Load"
+      partitionColumn: "load_date"
+    - name: "transaction_date_raw"
+      dataType: "STRING"
+      nullable: false
+      description: "Stored as string in Bronze. Cast to DATE in Silver. Format varies: YYYY-MM-DD or DD/MM/YYYY — BA to confirm. Source Table: transactions_daily.csv, Source Column: transaction_date, Source Data Type: STRING, Load Pattern: Full Load, Transformation Logic: As-Is."
+      tags:
+        - "SRC_001"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_001"
+      sourceTable: "transactions_daily.csv"
+      sourceColumn: "transaction_date"
+      sourceDataType: "STRING"
+      loadPattern: "Full Load"
+      partitionColumn: "load_date"
+    - name: "product_upc"
+      dataType: "STRING"
+      nullable: false
+      description: "12-digit UPC. Leading zeros must be preserved. Source Table: transactions_daily.csv, Source Column: product_upc, Source Data Type: STRING, Load Pattern: Full Load, Transformation Logic: As-Is."
+      tags:
+        - "SRC_001"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_001"
+      sourceTable: "transactions_daily.csv"
+      sourceColumn: "product_upc"
+      sourceDataType: "STRING"
+      loadPattern: "Full Load"
+      partitionColumn: "load_date"
+    - name: "quantity_sold_raw"
+      dataType: "STRING"
+      nullable: true
+      description: "Nullable — some bundle transactions report at header level only. Source Table: transactions_daily.csv, Source Column: quantity_sold, Source Data Type: STRING, Load Pattern: Full Load, Transformation Logic: As-Is."
+      tags:
+        - "SRC_001"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_001"
+      sourceTable: "transactions_daily.csv"
+      sourceColumn: "quantity_sold"
+      sourceDataType: "STRING"
+      loadPattern: "Full Load"
+      partitionColumn: "load_date"
+    - name: "net_amount_cad_raw"
+      dataType: "STRING"
+      nullable: true
+      description: "Stored as string in Bronze. Includes negatives for returns. Source Table: transactions_daily.csv, Source Column: net_amount_cad, Source Data Type: STRING, Load Pattern: Full Load, Transformation Logic: As-Is."
+      tags:
+        - "SRC_001"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_001"
+      sourceTable: "transactions_daily.csv"
+      sourceColumn: "net_amount_cad"
+      sourceDataType: "STRING"
+      loadPattern: "Full Load"
+      partitionColumn: "load_date"
+    - name: "loyalty_card_id"
+      dataType: "STRING"
+      nullable: true
+      description: "PII — loyalty card number. Hash with SHA-256 in Silver layer. Source Table: transactions_daily.csv, Source Column: loyalty_card_id, Source Data Type: STRING, Load Pattern: Full Load, Transformation Logic: As-Is — hash in Silver."
+      tags:
+        - "SRC_001"
+        - "PII"
+      piiFlag: true
+      transformationLogic: "As-Is — hash in Silver"
+      sourceName: "SRC_001"
+      sourceTable: "transactions_daily.csv"
+      sourceColumn: "loyalty_card_id"
+      sourceDataType: "STRING"
+      loadPattern: "Full Load"
+      partitionColumn: "load_date"
+    - name: "province_code"
+      dataType: "STRING"
+      nullable: false
+      description: "2-char province code (ON, QC, BC …). Used for provincial reporting. Source Table: transactions_daily.csv, Source Column: province_code, Source Data Type: STRING, Load Pattern: Full Load, Transformation Logic: As-Is."
+      tags:
+        - "SRC_001"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_001"
+      sourceTable: "transactions_daily.csv"
+      sourceColumn: "province_code"
+      sourceDataType: "STRING"
+      loadPattern: "Full Load"
+      partitionColumn: "load_date"
+    - name: "item_number"
+      dataType: "STRING"
+      nullable: false
+      description: "LCBO SKU identifier. Source Table: lcbo_sales_weekly.xlsx, Source Column: ITEM_NUMBER, Source Data Type: STRING, Load Pattern: Full Load, Transformation Logic: As-Is."
+      tags:
+        - "SRC_004"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_004"
+      sourceTable: "lcbo_sales_weekly.xlsx"
+      sourceColumn: "ITEM_NUMBER"
+      sourceDataType: "STRING"
+      loadPattern: "Full Load"
+      partitionColumn: "load_week"
+    - name: "product_name"
+      dataType: "STRING"
+      nullable: false
+      description: "Source Table: lcbo_sales_weekly.xlsx, Source Column: PRODUCT_NAME, Source Data Type: STRING, Load Pattern: Full Load, Transformation Logic: As-Is."
+      tags:
+        - "SRC_004"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_004"
+      sourceTable: "lcbo_sales_weekly.xlsx"
+      sourceColumn: "PRODUCT_NAME"
+      sourceDataType: "STRING"
+      loadPattern: "Full Load"
+      partitionColumn: "load_week"
+    - name: "sales_dollars_raw"
+      dataType: "STRING"
+      nullable: true
+      description: "Currency — cast to DECIMAL(18,2) in Silver. Source Table: lcbo_sales_weekly.xlsx, Source Column: SALES_DOLLARS, Source Data Type: STRING, Load Pattern: Full Load, Transformation Logic: As-Is."
+      tags:
+        - "SRC_004"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_004"
+      sourceTable: "lcbo_sales_weekly.xlsx"
+      sourceColumn: "SALES_DOLLARS"
+      sourceDataType: "STRING"
+      loadPattern: "Full Load"
+      partitionColumn: "load_week"
+    - name: "units_sold_raw"
+      dataType: "STRING"
+      nullable: true
+      description: "Source Table: lcbo_sales_weekly.xlsx, Source Column: UNITS_SOLD, Source Data Type: STRING, Load Pattern: Full Load, Transformation Logic: As-Is."
+      tags:
+        - "SRC_004"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_004"
+      sourceTable: "lcbo_sales_weekly.xlsx"
+      sourceColumn: "UNITS_SOLD"
+      sourceDataType: "STRING"
+      loadPattern: "Full Load"
+      partitionColumn: "load_week"
+    - name: "store_id"
+      dataType: "STRING"
+      nullable: false
+      description: "LCBO store number. Source Table: lcbo_sales_weekly.xlsx, Source Column: STORE_ID, Source Data Type: STRING, Load Pattern: Full Load, Transformation Logic: As-Is."
+      tags:
+        - "SRC_004"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_004"
+      sourceTable: "lcbo_sales_weekly.xlsx"
+      sourceColumn: "STORE_ID"
+      sourceDataType: "STRING"
+      loadPattern: "Full Load"
+      partitionColumn: "load_week"
+    - name: "week_ending_date_raw"
+      dataType: "STRING"
+      nullable: false
+      description: "Format: DD-MON-YYYY (e.g. 15-MAR-2025). Source Table: lcbo_sales_weekly.xlsx, Source Column: WEEK_ENDING_DATE, Source Data Type: STRING, Load Pattern: Full Load, Transformation Logic: As-Is."
+      tags:
+        - "SRC_004"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_004"
+      sourceTable: "lcbo_sales_weekly.xlsx"
+      sourceColumn: "WEEK_ENDING_DATE"
+      sourceDataType: "STRING"
+      loadPattern: "Full Load"
+      partitionColumn: "load_week"
+    - name: "promotion_id"
+      dataType: "BIGINT"
+      nullable: false
+      description: "Surrogate key from source ERP. Source Table: promotions, Source Column: promotion_id, Source Data Type: INT, Load Pattern: CDC / Append, Transformation Logic: As-Is."
+      tags:
+        - "SRC_007"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_007"
+      sourceTable: "promotions"
+      sourceColumn: "promotion_id"
+      sourceDataType: "INT"
+      loadPattern: "CDC / Append"
+      partitionColumn: "effective_date"
+    - name: "promotion_name"
+      dataType: "STRING"
+      nullable: false
+      description: "Source Table: promotions, Source Column: promotion_name, Source Data Type: NVARCHAR(255), Load Pattern: CDC / Append, Transformation Logic: As-Is."
+      tags:
+        - "SRC_007"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_007"
+      sourceTable: "promotions"
+      sourceColumn: "promotion_name"
+      sourceDataType: "NVARCHAR(255)"
+      loadPattern: "CDC / Append"
+      partitionColumn: "effective_date"
+    - name: "start_date"
+      dataType: "DATE"
+      nullable: false
+      description: "Source Table: promotions, Source Column: start_date, Source Data Type: DATE, Load Pattern: CDC / Append, Transformation Logic: As-Is."
+      tags:
+        - "SRC_007"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_007"
+      sourceTable: "promotions"
+      sourceColumn: "start_date"
+      sourceDataType: "DATE"
+      loadPattern: "CDC / Append"
+      partitionColumn: "effective_date"
+    - name: "end_date"
+      dataType: "DATE"
+      nullable: true
+      description: "Nullable — open-ended promotions allowed. Source Table: promotions, Source Column: end_date, Source Data Type: DATE, Load Pattern: CDC / Append, Transformation Logic: As-Is."
+      tags:
+        - "SRC_007"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_007"
+      sourceTable: "promotions"
+      sourceColumn: "end_date"
+      sourceDataType: "DATE"
+      loadPattern: "CDC / Append"
+      partitionColumn: "effective_date"
+    - name: "discount_type"
+      dataType: "STRING"
+      nullable: false
+      description: "Values: PERCENT_OFF | DOLLAR_OFF | BOGO | MULTI_BUY | FREE_ITEM. Source Table: promotions, Source Column: discount_type, Source Data Type: VARCHAR(50), Load Pattern: CDC / Append, Transformation Logic: As-Is."
+      tags:
+        - "SRC_007"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_007"
+      sourceTable: "promotions"
+      sourceColumn: "discount_type"
+      sourceDataType: "VARCHAR(50)"
+      loadPattern: "CDC / Append"
+      partitionColumn: "effective_date"
+    - name: "discount_value"
+      dataType: "DECIMAL(18,4)"
+      nullable: false
+      description: "Percentage stored as decimal (e.g. 0.15 = 15% off). Source Table: promotions, Source Column: discount_value, Source Data Type: DECIMAL(10,4), Load Pattern: CDC / Append, Transformation Logic: As-Is."
+      tags:
+        - "SRC_007"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_007"
+      sourceTable: "promotions"
+      sourceColumn: "discount_value"
+      sourceDataType: "DECIMAL(10,4)"
+      loadPattern: "CDC / Append"
+      partitionColumn: "effective_date"
+    - name: "province_scope"
+      dataType: "STRING"
+      nullable: true
+      description: "Comma-separated province codes or NULL = National. Source Table: promotions, Source Column: province_scope, Source Data Type: VARCHAR(255), Load Pattern: CDC / Append, Transformation Logic: As-Is."
+      tags:
+        - "SRC_007"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_007"
+      sourceTable: "promotions"
+      sourceColumn: "province_scope"
+      sourceDataType: "VARCHAR(255)"
+      loadPattern: "CDC / Append"
+      partitionColumn: "effective_date"
+    - name: "channel"
+      dataType: "STRING"
+      nullable: false
+      description: "Values: IN_STORE | ONLINE | FLYER | DIGITAL_COUPON | ALL. Source Table: promotions, Source Column: channel, Source Data Type: VARCHAR(50), Load Pattern: CDC / Append, Transformation Logic: As-Is."
+      tags:
+        - "SRC_007"
+      piiFlag: false
+      transformationLogic: "As-Is"
+      sourceName: "SRC_007"
+      sourceTable: "promotions"
+      sourceColumn: "channel"
+      sourceDataType: "VARCHAR(50)"
+      loadPattern: "CDC / Append"
+      partitionColumn: "effective_date"
+  silver:
+    - name: "transaction_id"
+      dataType: "STRING"
+      nullable: false
+      description: "Primary business key. Deduplicate on (transaction_id, source_id)."
+      tags:
+        - "Business Key"
+      transformationLogic: "As-Is — natural key"
+      cleansingRule: null
+      piiHandling: null
+      businessKey: true
+      scdType: null
+      lookupTable: null
+      sourceTable: "brz_sobeys_transactions"
+      sourceColumn: "transaction_id"
+    - name: "transaction_date"
+      dataType: "DATE"
+      nullable: false
+      description: "BA to confirm which date formats are in scope per source."
+      tags: []
+      transformationLogic: "CAST(COALESCE(TO_DATE(transaction_date_raw,'yyyy-MM-dd'),TO_DATE(transaction_date_raw,'dd/MM/yyyy')) AS DATE)"
+      cleansingRule: "Reject rows where cast returns NULL — route to error table."
+      piiHandling: null
+      businessKey: false
+      scdType: null
+      lookupTable: null
+      sourceTable: "brz_sobeys_transactions"
+      sourceColumn: "transaction_date_raw"
+    - name: "product_upc"
+      dataType: "STRING"
+      nullable: false
+      description: "Join to ref_product_master for product attributes."
+      tags:
+        - "ref_product_master"
+      transformationLogic: "LPAD(product_upc, 12, '0')"
+      cleansingRule: "Pad to 12 digits. Reject if non-numeric after padding."
+      piiHandling: null
+      businessKey: false
+      scdType: null
+      lookupTable: "ref_product_master"
+      sourceTable: "brz_sobeys_transactions"
+      sourceColumn: "product_upc"
+    - name: "quantity_sold"
+      dataType: "DECIMAL(18,4)"
+      nullable: true
+      description: "Negative values allowed — represent returns/corrections."
+      tags: []
+      transformationLogic: "CAST(quantity_sold_raw AS DECIMAL(18,4))"
+      cleansingRule: "Nullify if cast fails. Log to data quality table."
+      piiHandling: null
+      businessKey: false
+      scdType: null
+      lookupTable: null
+      sourceTable: "brz_sobeys_transactions"
+      sourceColumn: "quantity_sold_raw"
+    - name: "net_amount_cad"
+      dataType: "DECIMAL(18,2)"
+      nullable: true
+      description: "Amounts in CAD. No currency conversion required."
+      tags: []
+      transformationLogic: "CAST(REPLACE(net_amount_cad_raw,',','') AS DECIMAL(18,2))"
+      cleansingRule: "Strip commas before cast. Nullify on cast failure."
+      piiHandling: null
+      businessKey: false
+      scdType: null
+      lookupTable: null
+      sourceTable: "brz_sobeys_transactions"
+      sourceColumn: "net_amount_cad_raw"
+    - name: "loyalty_card_id_hashed"
+      dataType: "STRING"
+      nullable: true
+      description: "Hashed value used for loyalty cohort analysis only."
+      tags:
+        - "PII Handling: SHA-256 Hash"
+      transformationLogic: "SHA2(loyalty_card_id, 256)"
+      cleansingRule: "PII — hash before persisting. Original never stored in Silver."
+      piiHandling: "SHA-256 Hash"
+      businessKey: false
+      scdType: null
+      lookupTable: null
+      sourceTable: "brz_sobeys_transactions"
+      sourceColumn: "loyalty_card_id"
+    - name: "province_code"
+      dataType: "STRING"
+      nullable: false
+      description: "Provincial reporting is mandatory for Canadian compliance."
+      tags:
+        - "ref_province_master"
+      transformationLogic: "UPPER(TRIM(province_code))"
+      cleansingRule: "Reject if not in valid province list (AB,BC,MB,NB,NL,NS,NT,NU,ON,PE,QC,SK,YT)."
+      piiHandling: null
+      businessKey: false
+      scdType: null
+      lookupTable: "ref_province_master"
+      sourceTable: "brz_sobeys_transactions"
+      sourceColumn: "province_code"
+    - name: "store_key"
+      dataType: "STRING"
+      nullable: false
+      description: "Join to ref_store_master to enrich with address/banner."
+      tags:
+        - "ref_store_master"
+      transformationLogic: "CONCAT('SOB-', LPAD(store_id, 6, '0'))"
+      cleansingRule: "Standardise store key format across all grocery chains."
+      piiHandling: null
+      businessKey: false
+      scdType: null
+      lookupTable: "ref_store_master"
+      sourceTable: "brz_sobeys_transactions"
+      sourceColumn: "store_id"
+    - name: "week_ending_date"
+      dataType: "DATE"
+      nullable: false
+      description: "LCBO uses DD-MON-YYYY format consistently."
+      tags: []
+      transformationLogic: "TO_DATE(week_ending_date_raw, 'dd-MMM-yyyy')"
+      cleansingRule: "Reject rows where cast returns NULL."
+      piiHandling: null
+      businessKey: false
+      scdType: null
+      lookupTable: null
+      sourceTable: "brz_lcbo_sales"
+      sourceColumn: "week_ending_date_raw"
+    - name: "sales_dollars_cad"
+      dataType: "DECIMAL(18,2)"
+      nullable: true
+      description: null
+      tags: []
+      transformationLogic: "CAST(REPLACE(REPLACE(sales_dollars_raw,'$',''),',','') AS DECIMAL(18,2))"
+      cleansingRule: "Strip currency symbol and commas before cast."
+      piiHandling: null
+      businessKey: false
+      scdType: null
+      lookupTable: null
+      sourceTable: "brz_lcbo_sales"
+      sourceColumn: "sales_dollars_raw"
+    - name: "promotion_id"
+      dataType: "BIGINT"
+      nullable: false
+      description: "SCD Type 2 — track history of promotion changes."
+      tags:
+        - "Business Key"
+        - "SCD2"
+      transformationLogic: "As-Is"
+      cleansingRule: null
+      piiHandling: null
+      businessKey: true
+      scdType: "SCD2"
+      lookupTable: null
+      sourceTable: "brz_internal_promotions"
+      sourceColumn: "promotion_id"
+    - name: "discount_type"
+      dataType: "STRING"
+      nullable: false
+      description: "Lookup table maintained by Trade Marketing team."
+      tags:
+        - "SCD2"
+        - "ref_discount_type_lkp"
+      transformationLogic: "UPPER(TRIM(discount_type))"
+      cleansingRule: "Reject if not in allowed values: PERCENT_OFF, DOLLAR_OFF, BOGO, MULTI_BUY, FREE_ITEM"
+      piiHandling: null
+      businessKey: false
+      scdType: "SCD2"
+      lookupTable: "ref_discount_type_lkp"
+      sourceTable: "brz_internal_promotions"
+      sourceColumn: "discount_type"
+    - name: "province_list"
+      dataType: "ARRAY<STRING>"
+      nullable: true
+      description: "Used for provincial promotion effectiveness reporting."
+      tags:
+        - "SCD2"
+      transformationLogic: "SPLIT(province_scope, ',')"
+      cleansingRule: "Convert comma-separated string to array. NULL = National scope."
+      piiHandling: null
+      businessKey: false
+      scdType: "SCD2"
+      lookupTable: null
+      sourceTable: "brz_internal_promotions"
+      sourceColumn: "province_scope"
+deployment:
+  target: "community"
+  compute: "single_node"
+  workflow: "notebook"
