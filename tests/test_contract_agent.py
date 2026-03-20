@@ -18,6 +18,7 @@ import yaml
 from agents.contract_agent import (
     ContractOutput,
     _next_version,
+    _sanitise_yaml,
     _slugify,
     generate_contract,
 )
@@ -461,14 +462,60 @@ def test_fenced_yaml_response_is_accepted(requirements, schema, tmp_path):
 
 
 def test_invalid_yaml_raises_value_error(requirements, schema, tmp_path):
-    bad_yaml = "this: is: not: valid: yaml: ]["
+    # Value starts with "[" — sanitiser leaves it untouched; unclosed flow
+    # sequence is still rejected by yaml.safe_load after both attempts.
+    bad_yaml = "odcsVersion: [unclosed"
     with pytest.raises(ValueError, match="invalid YAML"):
         _run(requirements, schema, tmp_path, yaml_response=bad_yaml)
 
 
 def test_invalid_yaml_does_not_write_file(requirements, schema, tmp_path):
-    bad_yaml = "this: is: not: valid: yaml: ]["
+    bad_yaml = "odcsVersion: [unclosed"
     with pytest.raises(ValueError):
         _run(requirements, schema, tmp_path, yaml_response=bad_yaml)
     # No .yaml files should have been written
     assert list(tmp_path.glob("*.yaml")) == []
+
+
+# ---------------------------------------------------------------------------
+# _sanitise_yaml — unit tests
+# ---------------------------------------------------------------------------
+
+
+def test_sanitise_value_with_colon_gets_quoted():
+    raw = "description: Stored as string in Bronze. Format varies: YYYY-MM-DD"
+    result = _sanitise_yaml(raw)
+    assert result == 'description: "Stored as string in Bronze. Format varies: YYYY-MM-DD"'
+
+
+def test_sanitise_already_double_quoted_unchanged():
+    raw = 'description: "Format varies: YYYY-MM-DD"'
+    assert _sanitise_yaml(raw) == raw
+
+
+def test_sanitise_already_single_quoted_unchanged():
+    raw = "description: 'Format varies: YYYY-MM-DD'"
+    assert _sanitise_yaml(raw) == raw
+
+
+def test_sanitise_true_not_quoted():
+    assert _sanitise_yaml("nullable: true") == "nullable: true"
+
+
+def test_sanitise_false_not_quoted():
+    assert _sanitise_yaml("nullable: false") == "nullable: false"
+
+
+def test_sanitise_null_not_quoted():
+    assert _sanitise_yaml("value: null") == "value: null"
+
+
+def test_sanitise_clean_value_without_colon_unchanged():
+    raw = "name: Transaction"
+    assert _sanitise_yaml(raw) == raw
+
+
+def test_sanitise_multi_colon_value_quoted_once():
+    raw = "cleansingRule: Reject rows where cast returns NULL: route to error table."
+    result = _sanitise_yaml(raw)
+    assert result == 'cleansingRule: "Reject rows where cast returns NULL: route to error table."'

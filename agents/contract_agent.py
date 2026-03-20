@@ -59,6 +59,12 @@ valid ODCS (Open Data Contract Standard) YAML contract.
 
 Return ONLY the raw YAML — no markdown fences, no explanation.
 
+CRITICAL YAML FORMATTING RULE: Every string value that contains a colon \
+character (:) MUST be wrapped in double quotes. For example:
+  description: "Stored as string in Bronze. Format varies: YYYY-MM-DD"
+  cleansingRule: "Reject rows where cast returns NULL - route to error table."
+Failure to quote strings containing colons will cause a fatal YAML parse error.
+
 Guidelines:
 - Top-level keys: odcsVersion, id, name, version, status, description,
   owner, domain, tags, provinceScope, dataSources, entities, sla,
@@ -119,6 +125,57 @@ def _clean_yaml(raw: str) -> str:
         inner = lines[1:-1] if lines[-1].strip() == "```" else lines[1:]
         text = "\n".join(inner).strip()
     return text
+
+
+# YAML structural values that must never be wrapped in quotes.
+_YAML_STRUCTURAL_VALUES = frozenset({"true", "false", "null", "~"})
+
+
+def _sanitise_yaml(raw: str) -> str:
+    """Wrap unquoted string values that contain colons in double quotes.
+
+    Processes the YAML line by line.  For each line that has a key-value
+    separator (``": "``), the value portion (everything after the first
+    ``": "``) is inspected.  If the value:
+
+    - contains a colon character, AND
+    - is not already wrapped in double or single quotes, AND
+    - is not a YAML structural value (true / false / null / ~), AND
+    - does not start with ``-``, ``{``, or ``[`` (list item / inline mapping
+      or sequence — structurally handled by the YAML parser itself)
+
+    …then it is wrapped in double quotes (with any embedded double quotes
+    escaped) so that ``yaml.safe_load`` can parse it correctly.
+
+    Lines without a ``": "`` separator (comments, list-only lines, block
+    scalar headers) are passed through unchanged.
+    """
+    lines = []
+    for line in raw.splitlines():
+        sep_idx = line.find(": ")
+        if sep_idx == -1:
+            lines.append(line)
+            continue
+
+        key_part = line[:sep_idx]
+        value_part = line[sep_idx + 2:]
+        stripped = value_part.strip()
+
+        if (
+            ":" not in stripped                                        # no colon → fine as-is
+            or (stripped.startswith('"') and stripped.endswith('"'))   # already double-quoted
+            or (stripped.startswith("'") and stripped.endswith("'"))   # already single-quoted
+            or stripped.lower() in _YAML_STRUCTURAL_VALUES             # true / false / null / ~
+            or stripped.startswith(("-", "{", "["))                    # structural YAML value
+        ):
+            lines.append(line)
+            continue
+
+        # Value has an unquoted colon — wrap it, escaping any embedded double quotes.
+        escaped = stripped.replace('"', '\\"')
+        lines.append(f'{key_part}: "{escaped}"')
+
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------------------
@@ -205,16 +262,26 @@ def generate_contract(
     )
 
     llm = _get_llm_client()
-    raw_response = llm(prompt)
-    yaml_content = _clean_yaml(raw_response)
+
+    def _call_and_sanitise() -> str:
+        """Single LLM call: fence-strip then sanitise colon-quoting."""
+        return _sanitise_yaml(_clean_yaml(llm(prompt)))
+
+    # Layer 2: sanitise after the first call.
+    yaml_content = _call_and_sanitise()
 
     # Validate YAML is parseable before writing anything to disk.
+    # Layer 3: if still broken, retry once with the (already hardened) prompt.
     try:
         yaml.safe_load(yaml_content)
-    except yaml.YAMLError as exc:
-        raise ValueError(
-            f"LLM returned invalid YAML: {exc}\n\nRaw response:\n{raw_response}"
-        ) from exc
+    except yaml.YAMLError:
+        yaml_content = _call_and_sanitise()
+        try:
+            yaml.safe_load(yaml_content)
+        except yaml.YAMLError as exc:
+            raise ValueError(
+                f"LLM returned invalid YAML after retry: {exc}\n\nRaw response:\n{yaml_content}"
+            ) from exc
 
     slug = _slugify(requirements.project_name)
     version = _next_version(contracts_dir, slug)
