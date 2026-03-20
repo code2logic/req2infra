@@ -1,0 +1,74 @@
+/Users/vijayprakashmishra/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+WARNING: Using incubator modules: jdk.incubator.vector
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+26/03/20 14:03:50 WARN Utils: Your hostname, Vijays-MacBook-Air.local, resolves to a loopback address: 127.0.0.1; using 10.0.0.116 instead (on interface en0)
+26/03/20 14:03:50 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
+:: loading settings :: url = jar:file:/Users/vijayprakashmishra/Library/Python/3.9/lib/python/site-packages/pyspark/jars/ivy-2.5.3.jar!/org/apache/ivy/core/settings/ivysettings.xml
+Ivy Default Cache set to: /Users/vijayprakashmishra/.ivy2.5.2/cache
+The jars for the packages stored in: /Users/vijayprakashmishra/.ivy2.5.2/jars
+io.delta#delta-spark_2.13 added as a dependency
+:: resolving dependencies :: org.apache.spark#spark-submit-parent-344a88a9-6937-48c2-b4c4-44ed9daab301;1.0
+	confs: [default]
+	found io.delta#delta-spark_2.13;4.0.1 in central
+	found io.delta#delta-storage;4.0.1 in central
+	found org.antlr#antlr4-runtime;4.13.1 in central
+:: resolution report :: resolve 55ms :: artifacts dl 2ms
+	:: modules in use:
+	io.delta#delta-spark_2.13;4.0.1 from central in [default]
+	io.delta#delta-storage;4.0.1 from central in [default]
+	org.antlr#antlr4-runtime;4.13.1 from central in [default]
+	---------------------------------------------------------------------
+	|                  |            modules            ||   artifacts   |
+	|       conf       | number| search|dwnlded|evicted|| number|dwnlded|
+	---------------------------------------------------------------------
+	|      default     |   3   |   0   |   0   |   0   ||   3   |   0   |
+	---------------------------------------------------------------------
+:: retrieving :: org.apache.spark#spark-submit-parent-344a88a9-6937-48c2-b4c4-44ed9daab301
+	confs: [default]
+	0 artifacts copied, 3 already retrieved (0kB/2ms)
+26/03/20 14:03:51 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+14:03:52  INFO      __main__ — DeltaCheckpointer: Delta Lake backend initialised at /Users/vijayprakashmishra/projects/req2infra/checkpoints
+14:03:58  INFO      py4j.clientserver — Closing down clientserver connection
+14:03:58  INFO      py4j.clientserver — Closing down clientserver connection
+14:03:58  INFO      py4j.clientserver — Closing down clientserver connection
+14:03:58  INFO      py4j.clientserver — Closing down clientserver connection
+14:03:58  INFO      py4j.clientserver — Closing down clientserver connection
+
+  [CLI] Parsed arguments:
+    command : resume
+    --thread-id : b31ea377-889a-4ed1-aa67-43437a3e7115
+    --decision  : approve
+    --feedback  : ''
+
+
+============================================================
+  HUMAN REVIEW REQUIRED — Iteration 1
+============================================================
+  Contract : /Users/vijayprakashmishra/projects/req2infra/contracts/canadian_sales_promotions_data_platform_v7.yaml
+
+  Open the ODCS YAML contract above and review it.
+  Then resume the pipeline:
+
+    # Approve and continue to DAB generation:
+    python pipeline.py resume \
+        --thread-id <thread_id> --decision approve
+
+    # Reject and trigger a new iteration:
+    python pipeline.py resume \
+        --thread-id <thread_id> --decision reject \
+        --feedback "Your feedback here"
+
+============================================================
+
+
+  Status    : complete
+  Thread ID : b31ea377-889a-4ed1-aa67-43437a3e7115
+  Bundle    : /Users/vijayprakashmishra/projects/req2infra/pipelines/canadianSalesPromotionsDataPlatform_notebook_bundle.yml
+
+  Pipeline completed. DAB bundle is ready for deployment.
+
+14:03:58  INFO      py4j.clientserver — Closing down clientserver connection
