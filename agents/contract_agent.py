@@ -139,7 +139,7 @@ def _get_llm_client() -> Callable[[str], str]:
     provider = os.getenv("LLM_PROVIDER", "gemini").lower()
 
     if provider == "gemini":
-        import google.generativeai as genai  # noqa: PLC0415
+        from google import genai  # noqa: PLC0415
 
         api_key = os.getenv("GEMINI_API_KEY")
         if not api_key:
@@ -147,11 +147,13 @@ def _get_llm_client() -> Callable[[str], str]:
                 "GEMINI_API_KEY is not set. Add it to your .env file."
             )
 
-        genai.configure(api_key=api_key)
-        model = genai.GenerativeModel(os.getenv("LLM_MODEL", "gemini-1.5-flash"))
+        client = genai.Client(api_key=api_key)
+        model_name = os.getenv("LLM_MODEL", "gemini-1.5-flash")
 
         def _call(prompt: str) -> str:
-            return model.generate_content(prompt).text
+            return client.models.generate_content(
+                model=model_name, contents=prompt
+            ).text
 
         return _call
 

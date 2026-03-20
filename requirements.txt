@@ -3,7 +3,7 @@ langgraph>=0.2
 langchain-core>=0.2          # shared LangChain abstractions used by LangGraph
 
 # LLM providers — only the active provider's SDK is required at runtime
-google-generativeai>=0.7     # Gemini API (default: LLM_PROVIDER=gemini)
+google-genai>=1.0            # Gemini API (default: LLM_PROVIDER=gemini)
 anthropic>=0.25              # Claude API (LLM_PROVIDER=claude)
 openai>=1.30                 # OpenAI API  (LLM_PROVIDER=openai)
 
