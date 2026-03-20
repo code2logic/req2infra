@@ -112,9 +112,11 @@ class BronzeColumnMapping(BaseModel):
     @field_validator("nullable", "pii_flag", mode="before")
     @classmethod
     def coerce_yn_to_bool(cls, v: object) -> Optional[bool]:
-        """Convert Excel Y/N strings to bool; pass None through unchanged."""
+        """Convert Excel Y/N strings to bool; pass bool/None through unchanged."""
         if v is None:
             return None
+        if isinstance(v, bool):
+            return v
         if isinstance(v, str):
             upper = v.strip().upper()
             if upper == "Y":
@@ -145,9 +147,11 @@ class SilverColumnMapping(BaseModel):
     @field_validator("nullable", "business_key", mode="before")
     @classmethod
     def coerce_yn_to_bool(cls, v: object) -> Optional[bool]:
-        """Convert Excel Y/N strings to bool; pass None through unchanged."""
+        """Convert Excel Y/N strings to bool; pass bool/None through unchanged."""
         if v is None:
             return None
+        if isinstance(v, bool):
+            return v
         if isinstance(v, str):
             upper = v.strip().upper()
             if upper == "Y":
