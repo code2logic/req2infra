@@ -11,21 +11,22 @@ This script is NOT part of the pytest suite.
 import sys
 from pathlib import Path
 
-# Allow imports from the project root regardless of where the script is invoked from.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+# All paths anchor to the project root so the script is CWD-independent.
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
 
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(PROJECT_ROOT / ".env")
 
 from agents.contract_agent import generate_contract
 from agents.requirements_agent import parse_requirements
 from agents.schema_agent import parse_schema
 
-BRD_PATH = Path("inputs/req2infra_business_requirements.docx")
-TRANSCRIPT_PATH = Path("inputs/req2infra_teams_transcript.docx")
-EXCEL_PATH = Path("inputs/req2infra_source_target_mapping_template.xlsx")
-CONTRACTS_DIR = Path("contracts")
+BRD_PATH = PROJECT_ROOT / "inputs" / "req2infra_business_requirements.docx"
+TRANSCRIPT_PATH = PROJECT_ROOT / "inputs" / "req2infra_teams_transcript.docx"
+EXCEL_PATH = PROJECT_ROOT / "inputs" / "req2infra_source_target_mapping_template.xlsx"
+CONTRACTS_DIR = PROJECT_ROOT / "contracts"
 
 DIVIDER = "=" * 60
 

@@ -28,7 +28,10 @@ from agents.schema_agent import SchemaOutput
 
 load_dotenv()
 
-_CONTRACTS_DIR = Path("contracts")
+# Anchor to the project root (one level above agents/) so the default is
+# correct regardless of the working directory the caller launched from.
+_PROJECT_ROOT = Path(__file__).resolve().parents[1]
+_CONTRACTS_DIR = _PROJECT_ROOT / "contracts"
 
 # ---------------------------------------------------------------------------
 # Pydantic output model
