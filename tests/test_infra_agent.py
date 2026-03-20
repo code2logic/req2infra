@@ -361,18 +361,20 @@ def test_job_bundle_file_written_to_disk(tmp_path):
 
 
 def test_bundle_filename_pattern_notebook(tmp_path):
+    # community target → community template → filename includes "community"
     result = _run(tmp_path, "notebook")
-    assert Path(result.bundle_path).name == "testPlatform_notebook_bundle.yml"
+    assert Path(result.bundle_path).name == "testPlatform_notebook_community_bundle.yml"
 
 
 def test_bundle_filename_pattern_dlt(tmp_path):
+    # community target but no dlt_bundle_community.yml.j2 → falls back to enterprise
     result = _run(tmp_path, "dlt")
-    assert Path(result.bundle_path).name == "testPlatform_dlt_bundle.yml"
+    assert Path(result.bundle_path).name == "testPlatform_dlt_community_bundle.yml"
 
 
 def test_bundle_filename_pattern_job(tmp_path):
     result = _run(tmp_path, "job", target="enterprise", compute="job_cluster")
-    assert Path(result.bundle_path).name == "testPlatform_job_bundle.yml"
+    assert Path(result.bundle_path).name == "testPlatform_job_enterprise_bundle.yml"
 
 
 # ---------------------------------------------------------------------------
@@ -434,3 +436,43 @@ def test_missing_template_raises_file_not_found(tmp_path):
             pipelines_dir=tmp_path / "pipelines",
             templates_dir=tmp_path / "empty_templates",  # no templates here
         )
+
+
+# ---------------------------------------------------------------------------
+# Template selection — community vs enterprise
+# ---------------------------------------------------------------------------
+
+
+def test_community_notebook_uses_community_template(tmp_path):
+    """community + notebook → notebook_bundle_community.yml.j2 (file exists)."""
+    result = _run(tmp_path, "notebook", target="community")
+    # The community template carries a distinctive header comment.
+    assert "Community Edition" in result.bundle_yaml
+
+
+def test_enterprise_notebook_uses_enterprise_template(tmp_path):
+    """enterprise + notebook → notebook_bundle.yml.j2 (no community marker)."""
+    result = _run(tmp_path, "notebook", target="enterprise")
+    assert "Community Edition" not in result.bundle_yaml
+
+
+def test_community_dlt_falls_back_to_enterprise_template(tmp_path):
+    """community + dlt → no community variant exists → falls back to enterprise template."""
+    result = _run(tmp_path, "dlt", target="community")
+    # Enterprise dlt template renders correctly and produces valid YAML.
+    assert isinstance(yaml.safe_load(result.bundle_yaml), dict)
+    # No community marker — enterprise template was used.
+    assert "Community Edition" not in result.bundle_yaml
+
+
+def test_bundle_filename_contains_workflow_and_target(tmp_path):
+    """Output filename encodes both workflow_type and deployment_target."""
+    result_community = _run(tmp_path, "notebook", target="community")
+    name_community = Path(result_community.bundle_path).name
+    assert "notebook" in name_community
+    assert "community" in name_community
+
+    result_enterprise = _run(tmp_path, "notebook", target="enterprise")
+    name_enterprise = Path(result_enterprise.bundle_path).name
+    assert "notebook" in name_enterprise
+    assert "enterprise" in name_enterprise

@@ -5,10 +5,12 @@ No LLM calls. Every decision derives from the approved ODCS YAML contract.
 
 Responsibilities:
   - Read a versioned ODCS YAML contract from contracts/
-  - Select the Jinja2 template that matches deployment.workflow
+  - Select the Jinja2 template that matches BOTH deployment.workflow AND
+    deployment.target (community vs enterprise).  Falls back to the enterprise
+    template when no community variant exists for a given workflow.
   - Pre-compute rendering context (bronze tables, silver tables, dependency map)
   - Render the template → valid Databricks Asset Bundle YAML
-  - Write the bundle to pipelines/{contract_id}_{workflow_type}_bundle.yml
+  - Write the bundle to pipelines/{contract_id}_{workflow_type}_{target}_bundle.yml
   - Return an InfraOutput Pydantic model
 """
 
@@ -23,10 +25,20 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _TEMPLATES_DIR = _PROJECT_ROOT / "templates"
 _PIPELINES_DIR = _PROJECT_ROOT / "pipelines"
 
-_WORKFLOW_TEMPLATE_MAP: dict[str, str] = {
+# Enterprise (default) templates — one per workflow type.
+_ENTERPRISE_TEMPLATE_MAP: dict[str, str] = {
     "notebook": "notebook_bundle.yml.j2",
     "dlt":      "dlt_bundle.yml.j2",
     "job":      "job_bundle.yml.j2",
+}
+
+# Community-edition templates — created as needed.  When a community variant
+# does not exist for a workflow, render_bundle falls back to the enterprise
+# template so the pipeline can still run on Community Edition.
+_COMMUNITY_TEMPLATE_MAP: dict[str, str] = {
+    "notebook": "notebook_bundle_community.yml.j2",
+    "dlt":      "dlt_bundle_community.yml.j2",
+    "job":      "job_bundle_community.yml.j2",
 }
 
 
@@ -89,6 +101,36 @@ def _build_silver_deps(schema: dict, bronze_tables: list[str]) -> dict[str, list
         table: sorted(sources) if sources else list(bronze_tables)
         for table, sources in deps.items()
     }
+
+
+def _select_template(
+    workflow_type: str,
+    deployment_target: str,
+    templates_dir: Path,
+) -> str:
+    """Return the template filename for a given workflow + deployment target.
+
+    For a ``community`` target the community-specific template is preferred.
+    If that file does not exist on disk (i.e. a community variant has not been
+    created yet) the enterprise template is used as a fallback so the pipeline
+    never hard-fails solely because of a missing community variant.
+
+    For any other target (``enterprise``, etc.) the enterprise template is
+    returned directly.
+
+    Args:
+        workflow_type:     Value of ``deployment.workflow`` from the contract.
+        deployment_target: Value of ``deployment.target`` from the contract.
+        templates_dir:     Directory that holds the Jinja2 template files.
+
+    Returns:
+        Template filename (basename only — relative to ``templates_dir``).
+    """
+    if deployment_target == "community":
+        community_file = _COMMUNITY_TEMPLATE_MAP.get(workflow_type)
+        if community_file and (templates_dir / community_file).exists():
+            return community_file
+    return _ENTERPRISE_TEMPLATE_MAP[workflow_type]
 
 
 def _build_context(contract_data: dict) -> dict:
@@ -154,13 +196,14 @@ def render_bundle(
     workflow_type = deployment.get("workflow", "notebook")
     deployment_target = deployment.get("target", "community")
 
-    if workflow_type not in _WORKFLOW_TEMPLATE_MAP:
+    if workflow_type not in _ENTERPRISE_TEMPLATE_MAP:
         raise ValueError(
             f"Unsupported workflow type: '{workflow_type}'. "
-            f"Supported values: {sorted(_WORKFLOW_TEMPLATE_MAP)}"
+            f"Supported values: {sorted(_ENTERPRISE_TEMPLATE_MAP)}"
         )
 
-    template_file = _WORKFLOW_TEMPLATE_MAP[workflow_type]
+    templates_dir = Path(templates_dir)
+    template_file = _select_template(workflow_type, deployment_target, templates_dir)
 
     env = Environment(
         loader=FileSystemLoader(str(templates_dir)),
@@ -172,7 +215,7 @@ def render_bundle(
         template = env.get_template(template_file)
     except TemplateNotFound:
         raise FileNotFoundError(
-            f"Template not found: {Path(templates_dir) / template_file}"
+            f"Template not found: {templates_dir / template_file}"
         )
 
     context = _build_context(contract_data)
@@ -188,7 +231,7 @@ def render_bundle(
     pipelines_dir.mkdir(parents=True, exist_ok=True)
 
     contract_id = contract_data.get("id", "bundle")
-    bundle_path = pipelines_dir / f"{contract_id}_{workflow_type}_bundle.yml"
+    bundle_path = pipelines_dir / f"{contract_id}_{workflow_type}_{deployment_target}_bundle.yml"
     bundle_path.write_text(bundle_yaml, encoding="utf-8")
 
     all_tables = context["all_tables"]
