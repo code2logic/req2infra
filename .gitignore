@@ -1,0 +1,38 @@
+# Environment & secrets
+.env
+*.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Pytest / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# macOS
+.DS_Store
+
+# Generated Databricks Asset Bundle output (not templates)
+/output/
+
+# Input files that may contain sensitive business data
+# Uncomment if inputs should not be committed:
+# /inputs/*.xlsx
+# /inputs/*.docx
+# /inputs/*.txt

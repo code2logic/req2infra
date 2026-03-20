@@ -1,0 +1,3 @@
+# This directory holds versioned ODCS YAML contracts produced by the Contract Agent.
+# Every approved iteration is committed to Git for full audit history.
+# Files are named: <project_name>_v<version>.yaml  e.g. sales_pipeline_v1.yaml
