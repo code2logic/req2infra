@@ -1,0 +1,4 @@
+# This directory holds rendered Databricks Asset Bundle (DAB) YAML files.
+# Files are produced by the Infrastructure Agent from approved ODCS contracts.
+# Naming pattern: {contract_id}_{workflow_type}_bundle.yml
+# e.g. canadianSalesPromotionsDataPlatform_notebook_bundle.yml

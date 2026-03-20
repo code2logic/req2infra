@@ -1,0 +1,439 @@
+odcsVersion: "2.2.2"
+id: "canadian-sales-promotions-data-contract"
+name: "Canadian Sales & Promotions Data Platform"
+version: "1.0.0"
+status: "draft"
+description: "To build a centralised data platform to integrate, govern, and analyse sales and promotional data, serving as the single source of truth for sales performance, promotional effectiveness, and financial reporting across all Canadian provinces and territories."
+owner: "Data Engineering Team"
+domain: "Sales and Marketing"
+tags:
+  - "sales"
+  - "promotions"
+  - "canada"
+  - "retail"
+provinceScope: "All 13 Canadian provinces and territories"
+dataSources:
+  - id: "SRC_001"
+    name: "Sobeys / Empire Group"
+    description: "Grocery Chain"
+    frequency: "Daily"
+    containsPii: true
+  - id: "SRC_002"
+    name: "Loblaw Companies Ltd"
+    description: "Grocery Chain"
+    frequency: "Daily"
+    containsPii: true
+  - id: "SRC_003"
+    name: "Metro Inc."
+    description: "Grocery Chain"
+    frequency: "Daily"
+    containsPii: false
+  - id: "SRC_004"
+    name: "LCBO / SAQ"
+    description: "Liquor Board"
+    frequency: "Weekly"
+    containsPii: false
+  - id: "SRC_005"
+    name: "Nielsen IQ Canada"
+    description: "Third-Party Provider"
+    frequency: "Weekly"
+    containsPii: false
+  - id: "SRC_006"
+    name: "Numerator Canada"
+    description: "Third-Party Provider"
+    frequency: "Daily"
+    containsPii: false
+  - id: "SRC_007"
+    name: "Internal Promotions System"
+    description: "Internal System"
+    frequency: "Real-time"
+    containsPii: false
+  - id: "SRC_008"
+    name: "Financial / ERP System — SAP"
+    description: "Internal ERP"
+    frequency: "Daily"
+    containsPii: false
+entities:
+  - "Transaction"
+  - "Store"
+  - "Product"
+  - "Promotion"
+  - "Sales"
+  - "Fiscal Calendar"
+  - "Province"
+  - "Channel"
+sla:
+  - layer: "Bronze"
+    deadlineEt: "06:00 ET"
+  - layer: "Silver"
+    deadlineEt: "07:00 ET"
+  - layer: "Gold"
+    deadlineEt: "08:00 ET"
+piiColumns:
+  - "loyalty_card_column"
+openQuestions:
+  - "Sobeys date format in CSV files"
+  - "Metro CSV file encoding format (UTF-8 vs. ISO 8859-1)"
+  - "LCBO Excel schema stability and potential variations"
+  - "Debezium deployment status on Azure SQL instance for SRC_007"
+  - "Timeline for SAQ data sharing agreement execution"
+  - "PowerBI licensing assessment (Premium capacity / PPU vs. Pro) and cost implications"
+  - "Definition of the Finance Director approval process for Gold financial mart publication"
+  - "Confirmation that channel values from SRC_007 align with the promotions system data dictionary"
+schema:
+  bronze:
+    - name: "transaction_id"
+      dataType: "STRING"
+      description: "Natural key from source. Unique per row."
+      isPrimaryKey: true
+      isNullable: false
+      isPii: false
+      sourceColumn: "transaction_id"
+      sourceTable: "transactions_daily.csv"
+      sourceDataType: "STRING"
+      transformation: "As-Is"
+    - name: "store_id"
+      dataType: "STRING"
+      description: "Maps to store master — join in Silver."
+      isPrimaryKey: false
+      isNullable: false
+      isPii: false
+      sourceColumn: "store_id"
+      sourceTable: "transactions_daily.csv"
+      sourceDataType: "STRING"
+      transformation: "As-Is"
+    - name: "transaction_date_raw"
+      dataType: "STRING"
+      description: "Stored as string in Bronze. Cast to DATE in Silver. Format varies: YYYY-MM-DD or DD/MM/YYYY — BA to confirm."
+      isPrimaryKey: false
+      isNullable: false
+      isPii: false
+      sourceColumn: "transaction_date"
+      sourceTable: "transactions_daily.csv"
+      sourceDataType: "STRING"
+      transformation: "As-Is"
+    - name: "product_upc"
+      dataType: "STRING"
+      description: "12-digit UPC. Leading zeros must be preserved."
+      isPrimaryKey: false
+      isNullable: false
+      isPii: false
+      sourceColumn: "product_upc"
+      sourceTable: "transactions_daily.csv"
+      sourceDataType: "STRING"
+      transformation: "As-Is"
+    - name: "quantity_sold_raw"
+      dataType: "STRING"
+      description: "Nullable — some bundle transactions report at header level only."
+      isPrimaryKey: false
+      isNullable: true
+      isPii: false
+      sourceColumn: "quantity_sold"
+      sourceTable: "transactions_daily.csv"
+      sourceDataType: "STRING"
+      transformation: "As-Is"
+    - name: "net_amount_cad_raw"
+      dataType: "STRING"
+      description: "Stored as string in Bronze. Includes negatives for returns."
+      isPrimaryKey: false
+      isNullable: true
+      isPii: false
+      sourceColumn: "net_amount_cad"
+      sourceTable: "transactions_daily.csv"
+      sourceDataType: "STRING"
+      transformation: "As-Is"
+    - name: "loyalty_card_id"
+      dataType: "STRING"
+      description: "PII — loyalty card number. Hash with SHA-256 in Silver layer."
+      isPrimaryKey: false
+      isNullable: true
+      isPii: true
+      sourceColumn: "loyalty_card_id"
+      sourceTable: "transactions_daily.csv"
+      sourceDataType: "STRING"
+      transformation: "As-Is — hash in Silver"
+    - name: "province_code"
+      dataType: "STRING"
+      description: "2-char province code (ON, QC, BC …). Used for provincial reporting."
+      isPrimaryKey: false
+      isNullable: false
+      isPii: false
+      sourceColumn: "province_code"
+      sourceTable: "transactions_daily.csv"
+      sourceDataType: "STRING"
+      transformation: "As-Is"
+    - name: "item_number"
+      dataType: "STRING"
+      description: "LCBO SKU identifier."
+      isPrimaryKey: true
+      isNullable: false
+      isPii: false
+      sourceColumn: "ITEM_NUMBER"
+      sourceTable: "lcbo_sales_weekly.xlsx"
+      sourceDataType: "STRING"
+      transformation: "As-Is"
+    - name: "product_name"
+      dataType: "STRING"
+      description: null
+      isPrimaryKey: false
+      isNullable: false
+      isPii: false
+      sourceColumn: "PRODUCT_NAME"
+      sourceTable: "lcbo_sales_weekly.xlsx"
+      sourceDataType: "STRING"
+      transformation: "As-Is"
+    - name: "sales_dollars_raw"
+      dataType: "STRING"
+      description: "Currency — cast to DECIMAL(18,2) in Silver."
+      isPrimaryKey: false
+      isNullable: true
+      isPii: false
+      sourceColumn: "SALES_DOLLARS"
+      sourceTable: "lcbo_sales_weekly.xlsx"
+      sourceDataType: "STRING"
+      transformation: "As-Is"
+    - name: "units_sold_raw"
+      dataType: "STRING"
+      description: null
+      isPrimaryKey: false
+      isNullable: true
+      isPii: false
+      sourceColumn: "UNITS_SOLD"
+      sourceTable: "lcbo_sales_weekly.xlsx"
+      sourceDataType: "STRING"
+      transformation: "As-Is"
+    - name: "store_id"
+      dataType: "STRING"
+      description: "LCBO store number."
+      isPrimaryKey: false
+      isNullable: false
+      isPii: false
+      sourceColumn: "STORE_ID"
+      sourceTable: "lcbo_sales_weekly.xlsx"
+      sourceDataType: "STRING"
+      transformation: "As-Is"
+    - name: "week_ending_date_raw"
+      dataType: "STRING"
+      description: "Format: DD-MON-YYYY (e.g. 15-MAR-2025)."
+      isPrimaryKey: false
+      isNullable: false
+      isPii: false
+      sourceColumn: "WEEK_ENDING_DATE"
+      sourceTable: "lcbo_sales_weekly.xlsx"
+      sourceDataType: "STRING"
+      transformation: "As-Is"
+    - name: "promotion_id"
+      dataType: "BIGINT"
+      description: "Surrogate key from source ERP."
+      isPrimaryKey: true
+      isNullable: false
+      isPii: false
+      sourceColumn: "promotion_id"
+      sourceTable: "promotions"
+      sourceDataType: "INT"
+      transformation: "As-Is"
+    - name: "promotion_name"
+      dataType: "STRING"
+      description: null
+      isPrimaryKey: false
+      isNullable: false
+      isPii: false
+      sourceColumn: "promotion_name"
+      sourceTable: "promotions"
+      sourceDataType: "NVARCHAR(255)"
+      transformation: "As-Is"
+    - name: "start_date"
+      dataType: "DATE"
+      description: null
+      isPrimaryKey: false
+      isNullable: false
+      isPii: false
+      sourceColumn: "start_date"
+      sourceTable: "promotions"
+      sourceDataType: "DATE"
+      transformation: "As-Is"
+    - name: "end_date"
+      dataType: "DATE"
+      description: "Nullable — open-ended promotions allowed."
+      isPrimaryKey: false
+      isNullable: true
+      isPii: false
+      sourceColumn: "end_date"
+      sourceTable: "promotions"
+      sourceDataType: "DATE"
+      transformation: "As-Is"
+    - name: "discount_type"
+      dataType: "STRING"
+      description: "Values: PERCENT_OFF | DOLLAR_OFF | BOGO | MULTI_BUY | FREE_ITEM"
+      isPrimaryKey: false
+      isNullable: false
+      isPii: false
+      sourceColumn: "discount_type"
+      sourceTable: "promotions"
+      sourceDataType: "VARCHAR(50)"
+      transformation: "As-Is"
+    - name: "discount_value"
+      dataType: "DECIMAL(18,4)"
+      description: "Percentage stored as decimal (e.g. 0.15 = 15% off)."
+      isPrimaryKey: false
+      isNullable: false
+      isPii: false
+      sourceColumn: "discount_value"
+      sourceTable: "promotions"
+      sourceDataType: "DECIMAL(10,4)"
+      transformation: "As-Is"
+    - name: "province_scope"
+      dataType: "STRING"
+      description: "Comma-separated province codes or NULL = National."
+      isPrimaryKey: false
+      isNullable: true
+      isPii: false
+      sourceColumn: "province_scope"
+      sourceTable: "promotions"
+      sourceDataType: "VARCHAR(255)"
+      transformation: "As-Is"
+    - name: "channel"
+      dataType: "STRING"
+      description: "Values: IN_STORE | ONLINE | FLYER | DIGITAL_COUPON | ALL"
+      isPrimaryKey: false
+      isNullable: false
+      isPii: false
+      sourceColumn: "channel"
+      sourceTable: "promotions"
+      sourceDataType: "VARCHAR(50)"
+      transformation: "As-Is"
+  silver:
+    - name: "transaction_id"
+      dataType: "STRING"
+      description: "Primary business key. Deduplicate on (transaction_id, source_id)."
+      isPrimaryKey: true
+      isNullable: false
+      transformation: "As-Is — natural key"
+      cleansingRule: null
+      lookupTable: null
+      piiHandling: null
+      scdType: null
+    - name: "transaction_date"
+      dataType: "DATE"
+      description: "BA to confirm which date formats are in scope per source."
+      isPrimaryKey: false
+      isNullable: false
+      transformation: "CAST(COALESCE(TO_DATE(transaction_date_raw,'yyyy-MM-dd'),TO_DATE(transaction_date_raw,'dd/MM/yyyy')) AS DATE)"
+      cleansingRule: "Reject rows where cast returns NULL — route to error table."
+      lookupTable: null
+      piiHandling: null
+      scdType: null
+    - name: "product_upc"
+      dataType: "STRING"
+      description: "Join to ref_product_master for product attributes."
+      isPrimaryKey: false
+      isNullable: false
+      transformation: "LPAD(product_upc, 12, '0')"
+      cleansingRule: "Pad to 12 digits. Reject if non-numeric after padding."
+      lookupTable: "ref_product_master"
+      piiHandling: null
+      scdType: null
+    - name: "quantity_sold"
+      dataType: "DECIMAL(18,4)"
+      description: "Negative values allowed — represent returns/corrections."
+      isPrimaryKey: false
+      isNullable: true
+      transformation: "CAST(quantity_sold_raw AS DECIMAL(18,4))"
+      cleansingRule: "Nullify if cast fails. Log to data quality table."
+      lookupTable: null
+      piiHandling: null
+      scdType: null
+    - name: "net_amount_cad"
+      dataType: "DECIMAL(18,2)"
+      description: "Amounts in CAD. No currency conversion required."
+      isPrimaryKey: false
+      isNullable: true
+      transformation: "CAST(REPLACE(net_amount_cad_raw,',','') AS DECIMAL(18,2))"
+      cleansingRule: "Strip commas before cast. Nullify on cast failure."
+      lookupTable: null
+      piiHandling: null
+      scdType: null
+    - name: "loyalty_card_id_hashed"
+      dataType: "STRING"
+      description: "Hashed value used for loyalty cohort analysis only."
+      isPrimaryKey: false
+      isNullable: true
+      transformation: "SHA2(loyalty_card_id, 256)"
+      cleansingRule: "PII — hash before persisting. Original never stored in Silver."
+      lookupTable: null
+      piiHandling: "SHA-256 Hash"
+      scdType: null
+    - name: "province_code"
+      dataType: "STRING"
+      description: "Provincial reporting is mandatory for Canadian compliance."
+      isPrimaryKey: false
+      isNullable: false
+      transformation: "UPPER(TRIM(province_code))"
+      cleansingRule: "Reject if not in valid province list (AB,BC,MB,NB,NL,NS,NT,NU,ON,PE,QC,SK,YT)."
+      lookupTable: "ref_province_master"
+      piiHandling: null
+      scdType: null
+    - name: "store_key"
+      dataType: "STRING"
+      description: "Join to ref_store_master to enrich with address/banner."
+      isPrimaryKey: false
+      isNullable: false
+      transformation: "CONCAT('SOB-', LPAD(store_id, 6, '0'))"
+      cleansingRule: "Standardise store key format across all grocery chains."
+      lookupTable: "ref_store_master"
+      piiHandling: null
+      scdType: null
+    - name: "week_ending_date"
+      dataType: "DATE"
+      description: "LCBO uses DD-MON-YYYY format consistently."
+      isPrimaryKey: false
+      isNullable: false
+      transformation: "TO_DATE(week_ending_date_raw, 'dd-MMM-yyyy')"
+      cleansingRule: "Reject rows where cast returns NULL."
+      lookupTable: null
+      piiHandling: null
+      scdType: null
+    - name: "sales_dollars_cad"
+      dataType: "DECIMAL(18,2)"
+      description: null
+      isPrimaryKey: false
+      isNullable: true
+      transformation: "CAST(REPLACE(REPLACE(sales_dollars_raw,'$',''),',','') AS DECIMAL(18,2))"
+      cleansingRule: "Strip currency symbol and commas before cast."
+      lookupTable: null
+      piiHandling: null
+      scdType: null
+    - name: "promotion_id"
+      dataType: "BIGINT"
+      description: "SCD Type 2 — track history of promotion changes."
+      isPrimaryKey: true
+      isNullable: false
+      transformation: "As-Is"
+      cleansingRule: null
+      lookupTable: null
+      piiHandling: null
+      scdType: "SCD2"
+    - name: "discount_type"
+      dataType: "STRING"
+      description: "Lookup table maintained by Trade Marketing team."
+      isPrimaryKey: false
+      isNullable: false
+      transformation: "UPPER(TRIM(discount_type))"
+      cleansingRule: "Reject if not in allowed values: PERCENT_OFF, DOLLAR_OFF, BOGO, MULTI_BUY, FREE_ITEM"
+      lookupTable: "ref_discount_type_lkp"
+      piiHandling: null
+      scdType: "SCD2"
+    - name: "province_list"
+      dataType: "ARRAY<STRING>"
+      description: "Used for provincial promotion effectiveness reporting."
+      isPrimaryKey: false
+      isNullable: true
+      transformation: "SPLIT(province_scope, ',')"
+      cleansingRule: "Convert comma-separated string to array. NULL = National scope."
+      lookupTable: null
+      piiHandling: null
+      scdType: "SCD2"
+deployment:
+  target: "community"
+  compute: "single_node"
+  workflow: "notebook"

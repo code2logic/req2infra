@@ -1,5 +1,6 @@
 """
-Manual smoke test — end-to-end pipeline: Requirements → Schema → Contract.
+Manual smoke test — end-to-end pipeline:
+Requirements → Schema → Contract → Infrastructure (DAB).
 
 Usage:
     python scripts/test_live_pipeline.py
@@ -20,6 +21,7 @@ from dotenv import load_dotenv
 load_dotenv(PROJECT_ROOT / ".env")
 
 from agents.contract_agent import generate_contract
+from agents.infra_agent import render_bundle
 from agents.requirements_agent import parse_requirements
 from agents.schema_agent import parse_schema
 
@@ -45,7 +47,7 @@ def main() -> None:
     # ------------------------------------------------------------------
     # Step 1 — Requirements Agent
     # ------------------------------------------------------------------
-    _section("STEP 1 / 3  —  Requirements Agent  (Gemini API call)")
+    _section("STEP 1 / 4  —  Requirements Agent  (Gemini API call)")
     print(f"  BRD:        {BRD_PATH}")
     print(f"  Transcript: {TRANSCRIPT_PATH}")
     print("\n  Calling Gemini... ", end="", flush=True)
@@ -64,7 +66,7 @@ def main() -> None:
     # ------------------------------------------------------------------
     # Step 2 — Schema Agent
     # ------------------------------------------------------------------
-    _section("STEP 2 / 3  —  Schema Agent  (deterministic, no LLM)")
+    _section("STEP 2 / 4  —  Schema Agent  (deterministic, no LLM)")
     print(f"  Excel: {EXCEL_PATH}")
 
     schema = parse_schema(EXCEL_PATH)
@@ -75,7 +77,7 @@ def main() -> None:
     # ------------------------------------------------------------------
     # Step 3 — Contract Agent
     # ------------------------------------------------------------------
-    _section("STEP 3 / 3  —  Contract Agent  (Gemini API call)")
+    _section("STEP 3 / 4  —  Contract Agent  (Gemini API call)")
     print(f"  contracts dir: {CONTRACTS_DIR}")
     print("\n  Calling Gemini... ", end="", flush=True)
 
@@ -99,6 +101,29 @@ def main() -> None:
         print(f"\n  ... ({len(lines) - 50} more lines — see {contract.contract_path})")
 
     # ------------------------------------------------------------------
+    # Step 4 — Infrastructure Agent
+    # ------------------------------------------------------------------
+    _section("STEP 4 / 4  —  Infrastructure Agent  (deterministic, no LLM)")
+    print(f"  contract: {contract.contract_path}")
+
+    bundle = render_bundle(contract_path=contract.contract_path)
+    print(f"\n  bundle_path       : {bundle.bundle_path}")
+    print(f"  workflow_type     : {bundle.workflow_type}")
+    print(f"  deployment_target : {bundle.deployment_target}")
+    print(f"  table_count       : {bundle.table_count}")
+    print(f"  bundle yaml length: {len(bundle.bundle_yaml)} chars")
+
+    # ------------------------------------------------------------------
+    # DAB YAML preview — first 30 lines
+    # ------------------------------------------------------------------
+    _section("DAB BUNDLE YAML  —  first 30 lines")
+    dab_lines = bundle.bundle_yaml.splitlines()
+    for line in dab_lines[:30]:
+        print(line)
+    if len(dab_lines) > 30:
+        print(f"\n  ... ({len(dab_lines) - 30} more lines — see {bundle.bundle_path})")
+
+    # ------------------------------------------------------------------
     # Final summary
     # ------------------------------------------------------------------
     _section("SUMMARY")
@@ -109,6 +134,8 @@ def main() -> None:
     print(f"  {'Schema':20s}  bronze={len(schema.bronze_mappings)}  "
           f"silver={len(schema.silver_mappings)}")
     print(f"  {'Contract':20s}  v{contract.version}  →  {contract.contract_path}")
+    print(f"  {'Infrastructure':20s}  workflow={bundle.workflow_type}  "
+          f"tables={bundle.table_count}  →  {bundle.bundle_path}")
     print()
 
 
